@@ -1,6 +1,3 @@
-這是一份完整填寫完畢、可以直接複製並覆蓋到你專案中 `README.md` 的 Markdown 內容：
-
-```markdown
 [![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/uuH2W7ZW)
 # AIASE2026 HW4 — Pi Memory（Python）
 
