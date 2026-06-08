@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 import os
+import re
 import time
 from pathlib import Path
 
@@ -34,9 +35,18 @@ def estimate_tokens(text: str) -> int:
     """粗估 token 數，約 = 字元數 / 4。"""
     return max(1, len(text) // 4)
 
+def redact_secrets(text: str) -> str:
+    text = re.sub(r"sk-[A-Za-z0-9_-]+", "[REDACTED]", text)
+    text = re.sub(r"ghp_[A-Za-z0-9_]+", "[REDACTED]", text)
+    text = re.sub(r"\b(password|api_key|token|pw|key)=\S+", r"\1=[REDACTED]", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b[a-f0-9]{32,}\b", "[REDACTED]", text, flags=re.IGNORECASE)
+    return text
+
 
 def make_observation(summary: str, session_id: str = "s", tool_name: str = "remember",
                      tags: list[str] | None = None) -> dict:
+    
+    summary = redact_secrets(summary)
     return {
         "id": sha256(summary),
         "sessionId": session_id,
@@ -56,7 +66,11 @@ def retrieve(query: str, k: int) -> list[dict]:
     """(c) Retrieve：用 BM25 找出與 query 最相關的前 K 筆 Observation。"""
     all_obs = _get_store().all()
     docs = [{"id": o["id"], "text": " ".join([o["summary"], *o.get("tags", [])])} for o in all_obs]
-    ranked = bm25_search(query, docs, k)
+    if os.environ.get("PI_MEMORY_RETRIEVER") == "hybrid":
+        from .hybrid import hybrid_search
+        ranked = hybrid_search(query, docs, k)
+    else:
+        ranked = bm25_search(query, docs, k)
     by_id = {o["id"]: o for o in all_obs}
     return [by_id[r["id"]] for r in ranked if r["id"] in by_id]
 

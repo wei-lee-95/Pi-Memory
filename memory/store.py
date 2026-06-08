@@ -16,17 +16,52 @@ class JsonStore:
         檔案不存在、解析失敗、或內容不是 list（例如 {}）都一律視為空 list。
         提示：os.path.exists、open(...,encoding='utf-8')、json.load、isinstance(data, list)。"""
         # TODO: 換成真的讀檔。先給空 list 讓建構不會壞。
-        self.items = []
+
+        if(os.path.exists(self.path)):
+            try:
+                with open(self.path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    if isinstance(data, list):
+                        self.items = data
+                    else:
+                        self.items = []
+            except (json.JSONDecodeError, IOError):
+                self.items = []
+        else:
+            self.items = []
+
+    def _conflict_keys(self, obs: dict) -> set[str]:
+        keys = set()
+        for tag in obs.get("tags", []):
+            if tag.startswith(("config:", "preference:", "policy:")):
+                keys.add(tag)
+        return keys
 
     def _persist(self) -> None:
         """TODO：把 self.items 寫回硬碟（JSON）。
         提示：json.dump(self.items, f, ensure_ascii=False, indent=2)。"""
-        raise NotImplementedError("JsonStore._persist not implemented yet")
+        with open(self.path, 'w', encoding='utf-8') as f:
+            json.dump(self.items, f, ensure_ascii=False, indent=2)
+
 
     def add(self, obs: dict) -> bool:
         """TODO：新增一筆；id 已存在則跳過，回傳是否真的新增。新增後要 _persist()。
         提示：any(o['id'] == obs['id'] for o in self.items)。"""
-        raise NotImplementedError("JsonStore.add not implemented yet")
+
+        new_keys = self._conflict_keys(obs)
+
+        if new_keys:
+            self.items = [
+                item for item in self.items
+                if not new_keys.intersection(self._conflict_keys(item))
+            ]
+        
+        if not any(o['id'] == obs['id'] for o in self.items):
+            self.items.append(obs)
+            self._persist()
+            return True
+        return False
+    
 
     def all(self) -> list[dict]:
         return list(self.items)

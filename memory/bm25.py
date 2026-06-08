@@ -36,4 +36,51 @@ def bm25_search(
 
     建議先用 tests/ 裡的 pnpm 三筆範例手動驗證（D1/D3 應勝 D2），再接 Pi / 跑 benchmark。
     """
-    raise NotImplementedError("bm25_search not implemented yet")
+    if not docs:
+      return []
+    
+    query_terms = tokenize(query)
+
+    doc_tokens = []
+    doc_lengths = []
+
+    for doc in docs:
+      terms = tokenize(doc["text"])
+      doc_tokens.append(terms)
+      doc_lengths.append(len(terms))
+
+    avgdl = sum(doc_lengths) / len(doc_lengths)
+
+    df = Counter()
+
+    for terms in doc_tokens:
+      unique_terms = set(terms)
+      for term in unique_terms:
+          df[term] += 1
+
+    N = len(docs)
+    results = []
+
+    for doc, terms, dl in zip(docs, doc_tokens, doc_lengths):
+      tf_counter = Counter(terms)
+      score = 0.0
+
+      for term in query_terms:
+          tf = tf_counter[term]
+
+          if tf == 0:
+              continue
+
+          n = df[term]
+          idf = math.log((N - n + 0.5) / (n + 0.5) + 1)
+
+          numerator = tf * (k1 + 1)
+          denominator = tf + k1 * (1 - b + b * dl / avgdl)
+
+          score += idf * numerator / denominator
+
+      results.append({"id": doc["id"], "score": score})
+
+    results.sort(key=lambda x: x["score"], reverse=True)
+
+    return results[:k]

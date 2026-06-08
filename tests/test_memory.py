@@ -21,6 +21,17 @@ def test_tokenize_cjk():
     assert tokenize("資料庫 schema") == ["資", "料", "庫", "schema"]
 
 
+def test_redact_secret_in_memory(tmp_store):
+    from memory.core import capture, retrieve, make_observation
+
+    capture(make_observation("my password=123456 and key is sk-abcdef"))
+    hits = retrieve("password key", 1)
+
+    assert "123456" not in hits[0]["summary"]
+    assert "sk-abcdef" not in hits[0]["summary"]
+    assert "[REDACTED]" in hits[0]["summary"]
+
+
 def test_bm25_ranking_example():
     # 查詢 "pnpm test"：D1、D3 應進前 2，D2 不該進前 2
     top = [s["id"] for s in bm25_search("pnpm test", DOCS, 2)]
@@ -115,3 +126,15 @@ def test_store_ignores_non_list_json(tmp_store):
     core.set_memory_path(tmp_store)
     from memory.core import retrieve
     assert retrieve("anything", 5) == []
+
+def test_conflicting_memory_same_config_tag_overwrites(tmp_store):
+    from memory.core import capture, retrieve, make_observation
+
+    capture(make_observation("use pnpm as package manager", tags=["config:package-manager"]))
+    capture(make_observation("use npm as package manager", tags=["config:package-manager"]))
+
+    hits = retrieve("package manager", 5)
+    summaries = [h["summary"] for h in hits]
+
+    assert "use npm as package manager" in summaries
+    assert "use pnpm as package manager" not in summaries
