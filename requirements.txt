@@ -1,5 +1,6 @@
-# Python >= 3.10 required (developed with 3.11)
+# Python >= 3.10 required (developed with 3.12.2)
 # 核心（capture/store/retrieve/bm25）只用標準函式庫，無需任何套件。
+
 # 測試：
 pytest>=8.0
 

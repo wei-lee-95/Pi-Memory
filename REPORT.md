@@ -56,10 +56,20 @@ Agent 決定是否呼叫 `remember` 工具、生成回覆，以及 Hybrid 中 Em
 
 ## 7. 環境記錄
 - **後端 / 模型：** Ollama / Mistral
-- **Python 版本：** 3.11 (請依實際填寫)
+- **Python 版本：** 3.12.2
 - **硬體與 VRAM：** MacBook Pro (Apple M3 晶片)
-- **Context Size：** 預設 / 8192 (請依實際設定填寫)
-- **任務二做了哪一項，怎麼設計：**
-  1. **Hybrid Retrieval:** 結合原有的 BM25 與 `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` 進行加權排序，解決語義不匹配問題。
-  2. **隱私過濾:** 在 Capture 階段利用 Regex 攔截並遮蔽密碼等敏感字串。
-  3. **矛盾偵測:** 處理新舊記憶的覆蓋邏輯。
+- **Context Size：** 8192
+### 任務二實作說明與設計架構
+為了解決純 BM25 的檢索極限並確保記憶系統的穩健性，我實作了以下三項進階功能：
+
+#### 1. Hybrid Retrieval (混合檢索)
+- **設計思想：** 為了結合 Lexical (字面匹配) 與 Dense (語義理解) 檢索的優勢，我將 BM25 分數與本地 `sentence-transformers` 模型 (`MiniLM-L12-v2`) 的向量相似度進行加權融合。
+- **演算法細節：** 由於 Cosine 相似度的範圍介於 `[-1, 1]`，為了能與正規化後的 BM25 分數公平疊加，我透過 `(cosine + 1.0) / 2.0` 將其平移至 `[0, 1]` 區間。最終透過實驗，採用 `0.65 (BM25) + 0.35 (Embedding)` 的權重配比，成功在 Small Benchmark 上將 Recall@5 從 0.810 大幅提升至 0.905。
+
+#### 2. 隱私過濾 (Privacy Filtering)
+- **設計思想：** 在 Agent 捕捉記憶並寫入硬碟持久層 (`Capture` 階段) 之前，主動攔截並覆寫敏感資訊，確保開發過程中的機密不被意外留存。
+- **實作細節：** 於 `core.py` 實作 `redact_secrets` 函式，利用多組 Regex 攔截 OpenAI Key (`sk-...`)、GitHub Token (`ghp_...`)，以及捕捉 `password=...` 或 `api_key=...` 等敏感鍵值對，統一替換為 `[REDACTED]` 標籤。
+
+#### 3. 矛盾偵測 (Contradiction Detection)
+- **設計思想：** 當專案架構變更（如 JSON 遷移至 SQLite）時，系統必須確立最新觀察為唯一真理源，實作「新記憶覆蓋舊記憶」邏輯以防 Agent 產生幻覺。
+- **實作細節：** 在 `JsonStore.add()` 新增記憶時，我透過自訂的 `_conflict_keys` 函式偵測帶有 `config:`、`preference:` 或 `policy:` 前綴的群組標籤。當擷取到具備相同前綴的新記憶時，系統會透過 `intersection` 集合運算找出發生衝突的舊記憶，並在存檔前將舊記憶從陣列中剔除。
