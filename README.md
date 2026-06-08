@@ -60,7 +60,3 @@ Demo 連結：`https://youtu.be/Y32R_c-I79Y`
 1. **Hybrid Retrieval (混合檢索)**：結合字面 BM25 與本地 `sentence-transformers` 的語義向量檢索（使用 `paraphrase-multilingual-MiniLM-L12-v2` 模型）。系統會自動將兩者分數正規化後，以 `0.65 (BM25) + 0.35 (Embedding)` 的權重進行線性融合排序，成功修正專案術語間的「詞彙不匹配」天花板。本功能已保留純 BM25 的路徑供 Grading 自動化測試。
 2. **隱私過濾 (Privacy Filtering)**：在記憶被持久化（`Capture` 階段）寫入硬碟之前，利用正規表示式 (Regex) 安全網主動偵測敏感字串，包含 OpenAI API Keys (`sk-...`)、GitHub 個人權杖 (`ghp_...`) 以及 `password=...` 的敏感鍵值對，自動將其覆寫替換為 `[REDACTED]` 標籤。
 3. **矛盾偵測 (Contradiction Detection)**：在記憶寫入硬碟時，系統會自動辨識帶有 `config:`、`preference:` 或 `policy:` 前綴的群組標籤（Tags）。當擷取到具備相同前綴的新記憶時（例如開發團隊將專案慣例從 JSON 變更為 SQLite），會透過集合運算主動剔除並覆蓋發生衝突的舊觀察，確保記憶庫維持「單一真理源（Single Source of Truth）」原則。
-
-```
-
-```
